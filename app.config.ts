@@ -49,6 +49,10 @@ const config: ExpoConfig = {
     ['expo-build-properties', { ios: { useFrameworks: 'static' } }],
   ],
   experiments: { typedRoutes: true },
+  owner: 'matheushcandido2',
+  extra: {
+    eas: { projectId: '41858610-8123-4683-897c-316bfc7dfe17' },
+  },
 };
 
 export default config;
