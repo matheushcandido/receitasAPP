@@ -57,12 +57,7 @@ npx eas-cli@latest init
 npx eas-cli@latest credentials   # Android > mostra o SHA-1 para colar no Firebase (passo 1.4)
 ```
 
-O EAS não lê o `.env` local nem os arquivos do Firebase que estão no `.gitignore`. Cadastre-os como variáveis do EAS (confira as opções com `npx eas-cli@latest env:create --help`):
-```bash
-npx eas-cli@latest env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --environment preview --environment development
-npx eas-cli@latest env:create --name EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID --value <id> --environment preview --environment development
-npx eas-cli@latest env:create --name EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN --value <token> --environment preview --environment development
-```
+Os arquivos do Firebase e o `.env` ficam fora do git (`.gitignore`), mas o `.easignore` faz o EAS enviá-los no build. Basta tê-los na pasta antes de rodar o build.
 
 - **APK de desenvolvimento** (para testar com recarga ao vivo): `npx eas-cli@latest build -p android --profile development`, instale no celular e rode `npm start`.
 - **APK para a sua mãe**: `npm run build:apk`. O link do EAS baixa o APK, é só instalar no Android.
