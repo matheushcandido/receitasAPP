@@ -45,8 +45,15 @@ const config: ExpoConfig = {
         photosPermission: 'Usamos suas fotos para importar receitas.',
       },
     ],
-    // React Native Firebase exige frameworks estáticos no iOS.
-    ['expo-build-properties', { ios: { useFrameworks: 'static' } }],
+    [
+      'expo-build-properties',
+      {
+        // React Native Firebase exige frameworks estáticos no iOS.
+        ios: { useFrameworks: 'static' },
+        // O Firebase Android (BoM 35) é compilado com Kotlin 2.4; o padrão do Expo 58 é 2.2.
+        android: { kotlinVersion: '2.4.21' },
+      },
+    ],
   ],
   experiments: { typedRoutes: true },
   owner: 'matheushcandido2',
