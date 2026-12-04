@@ -1,0 +1,78 @@
+rules_version = '2';
+
+// Acesso só por convite: o e-mail precisa existir em /allowlist/{email-em-minúsculas}.
+// A allowlist é editada apenas pelo Firebase console (nenhum cliente escreve nela).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function email() {
+      return request.auth.token.email.lower();
+    }
+
+    function invited() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/allowlist/$(email()));
+    }
+
+    function isOwner(data) {
+      return data.ownerId == request.auth.uid;
+    }
+
+    // Leitura: dono ou alguém com quem a receita foi compartilhada.
+    function canRead(data) {
+      return isOwner(data) || request.auth.uid in data.get('sharedWith', []);
+    }
+
+    function validRecipe(data) {
+      return data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.ingredients is list && data.ingredients.size() <= 200
+        && data.steps is list && data.steps.size() <= 200
+        && data.tags is list && data.tags.size() <= 20
+        && data.sharedWith is list && data.sharedWith.size() <= 50
+        && (data.get('thumb', null) == null || (data.thumb is string && data.thumb.size() <= 60000));
+    }
+
+    match /allowlist/{entry} {
+      allow read: if signedIn() && entry == email();
+      allow write: if false;
+    }
+
+    match /users/{uid} {
+      // Perfis visíveis para convidados: servirá para encontrar amigas ao compartilhar.
+      allow read: if invited();
+      allow write: if invited() && uid == request.auth.uid;
+    }
+
+    match /recipes/{recipeId} {
+      allow read: if invited() && canRead(resource.data);
+      allow create: if invited()
+        && isOwner(request.resource.data)
+        && validRecipe(request.resource.data);
+      allow update: if invited()
+        && isOwner(resource.data)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && validRecipe(request.resource.data);
+      allow delete: if invited() && isOwner(resource.data);
+
+      match /photos/{photoId} {
+        function recipe() {
+          return get(/databases/$(database)/documents/recipes/$(recipeId)).data;
+        }
+        // getAfter enxerga a receita criada no mesmo lote que as fotos.
+        allow read: if invited() && canRead(recipe());
+        allow create: if invited()
+          && request.resource.data.ownerId == request.auth.uid
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 900000
+          && getAfter(/databases/$(database)/documents/recipes/$(recipeId)).data.ownerId == request.auth.uid;
+        allow delete: if invited() && resource.data.ownerId == request.auth.uid;
+        allow update: if false;
+      }
+    }
+  }
+}

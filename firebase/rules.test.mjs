@@ -1,0 +1,43 @@
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import { readFileSync } from 'fs';
+import { doc, setDoc, getDoc, getDocs, collection, query, where, orderBy, writeBatch, deleteDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+
+const env = await initializeTestEnvironment({ projectId: 'demo-receitas', firestore: { rules: readFileSync(new URL('./firestore.rules', import.meta.url), 'utf8'), host: '127.0.0.1', port: 8080 } });
+await env.withSecurityRulesDisabled(async (c) => {
+  await setDoc(doc(c.firestore(), 'allowlist/mae@gmail.com'), { role: 'admin' });
+  await setDoc(doc(c.firestore(), 'allowlist/amiga@gmail.com'), {});
+});
+const mae = env.authenticatedContext('mae', { email: 'Mae@gmail.com', email_verified: true }).firestore();
+const amiga = env.authenticatedContext('amiga', { email: 'amiga@gmail.com', email_verified: true }).firestore();
+const estranho = env.authenticatedContext('x', { email: 'x@gmail.com', email_verified: true }).firestore();
+const base = { title: 'Bolo', ingredients: ['a'], steps: ['b'], tags: [], sharedWith: [], thumb: null, updatedAt: serverTimestamp() };
+let ok = 0; const t = async (name, p) => { try { await p; ok++; console.log('ok  ', name); } catch (e) { console.log('FAIL', name, e.message); process.exitCode = 1; } };
+
+await t('mae le allowlist propria', assertSucceeds(getDoc(doc(mae, 'allowlist/mae@gmail.com'))));
+await t('estranho nao le allowlist alheia', assertFails(getDoc(doc(estranho, 'allowlist/mae@gmail.com'))));
+await t('ninguem escreve allowlist', assertFails(setDoc(doc(mae, 'allowlist/x@gmail.com'), {})));
+const b = writeBatch(mae);
+b.set(doc(mae, 'recipes/r1'), { ...base, ownerId: 'mae' });
+b.set(doc(mae, 'recipes/r1/photos/p1'), { ownerId: 'mae', data: 'abc', order: 0 });
+await t('mae cria receita + foto em lote', assertSucceeds(b.commit()));
+await t('estranho nao cria receita', assertFails(setDoc(doc(estranho, 'recipes/r2'), { ...base, ownerId: 'x' })));
+await t('mae nao cria receita em nome de outra', assertFails(setDoc(doc(mae, 'recipes/r3'), { ...base, ownerId: 'amiga' })));
+await t('mae lista as suas', assertSucceeds(getDocs(query(collection(mae, 'recipes'), where('ownerId', '==', 'mae'), orderBy('updatedAt', 'desc')))));
+await t('amiga nao le receita nao compartilhada', assertFails(getDoc(doc(amiga, 'recipes/r1'))));
+await t('amiga nao le foto', assertFails(getDoc(doc(amiga, 'recipes/r1/photos/p1'))));
+await t('amiga nao poe foto na receita da mae', assertFails(setDoc(doc(amiga, 'recipes/r1/photos/p9'), { ownerId: 'amiga', data: 'x', order: 1 })));
+await t('mae compartilha', assertSucceeds(updateDoc(doc(mae, 'recipes/r1'), { sharedWith: ['amiga'] })));
+await t('amiga le compartilhada', assertSucceeds(getDoc(doc(amiga, 'recipes/r1'))));
+await t('amiga le foto compartilhada', assertSucceeds(getDoc(doc(amiga, 'recipes/r1/photos/p1'))));
+await t('amiga lista compartilhadas', assertSucceeds(getDocs(query(collection(amiga, 'recipes'), where('sharedWith', 'array-contains', 'amiga')))));
+await t('amiga nao edita', assertFails(updateDoc(doc(amiga, 'recipes/r1'), { title: 'X' })));
+await t('mae nao troca dono', assertFails(updateDoc(doc(mae, 'recipes/r1'), { ownerId: 'amiga' })));
+await t('foto grande demais', assertFails(setDoc(doc(mae, 'recipes/r1/photos/p2'), { ownerId: 'mae', data: 'x'.repeat(900001), order: 1 })));
+await t('amiga nao apaga', assertFails(deleteDoc(doc(amiga, 'recipes/r1'))));
+await t('mae apaga foto', assertSucceeds(deleteDoc(doc(mae, 'recipes/r1/photos/p1'))));
+await t('mae apaga receita', assertSucceeds(deleteDoc(doc(mae, 'recipes/r1'))));
+await t('users: estranho nao le', assertFails(getDoc(doc(estranho, 'users/mae'))));
+await t('users: mae escreve o seu', assertSucceeds(setDoc(doc(mae, 'users/mae'), { displayName: 'M' })));
+await t('users: mae nao escreve de outra', assertFails(setDoc(doc(mae, 'users/amiga'), { displayName: 'M' })));
+await env.cleanup();
+console.log(`${ok} testes passaram`);

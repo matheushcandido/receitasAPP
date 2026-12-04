@@ -1,0 +1,54 @@
+import type { ExpoConfig } from 'expo/config';
+
+// No EAS, os arquivos do Firebase chegam como variáveis de ambiente do tipo "file".
+const googleServicesFile = process.env.GOOGLE_SERVICES_JSON ?? './google-services.json';
+const googleServicesPlist = process.env.GOOGLE_SERVICES_PLIST ?? './GoogleService-Info.plist';
+
+const config: ExpoConfig = {
+  name: 'Receitas',
+  slug: 'receitas',
+  scheme: 'receitas',
+  version: '1.0.0',
+  orientation: 'portrait',
+  icon: './assets/icon.png',
+  userInterfaceStyle: 'light',
+  ios: {
+    bundleIdentifier: 'com.matheus.receitas',
+    supportsTablet: true,
+    googleServicesFile: googleServicesPlist,
+    infoPlist: {
+      NSCameraUsageDescription: 'Usamos a câmera para fotografar suas receitas.',
+      NSPhotoLibraryUsageDescription: 'Usamos suas fotos para importar receitas.',
+    },
+  },
+  android: {
+    package: 'com.matheus.receitas',
+    googleServicesFile,
+    adaptiveIcon: {
+      backgroundColor: '#FFF4E8',
+      foregroundImage: './assets/android-icon-foreground.png',
+      backgroundImage: './assets/android-icon-background.png',
+      monochromeImage: './assets/android-icon-monochrome.png',
+    },
+    predictiveBackGestureEnabled: false,
+  },
+  plugins: [
+    'expo-router',
+    '@react-native-firebase/app',
+    '@react-native-firebase/auth',
+    '@react-native-firebase/app-check',
+    '@react-native-google-signin/google-signin',
+    [
+      'expo-image-picker',
+      {
+        cameraPermission: 'Usamos a câmera para fotografar suas receitas.',
+        photosPermission: 'Usamos suas fotos para importar receitas.',
+      },
+    ],
+    // React Native Firebase exige frameworks estáticos no iOS.
+    ['expo-build-properties', { ios: { useFrameworks: 'static' } }],
+  ],
+  experiments: { typedRoutes: true },
+};
+
+export default config;
