@@ -51,7 +51,8 @@ const config: ExpoConfig = {
         // React Native Firebase exige frameworks estáticos no iOS.
         ios: { useFrameworks: 'static' },
         // O Firebase Android (BoM 35) é compilado com Kotlin 2.4; o padrão do Expo 58 é 2.2.
-        android: { kotlinVersion: '2.4.21' },
+        // 2.4.20 é a mais nova com plugins de compilação do Expo publicados (2.4.21 não tem).
+        android: { kotlinVersion: '2.4.20' },
       },
     ],
   ],
