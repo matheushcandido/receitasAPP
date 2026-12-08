@@ -9,6 +9,15 @@ export type RecipeFields = {
   prepTime?: string;
   notes?: string;
   tags: string[];
+  /** Pasta em `users/{uid}/folders/{folderId}`. Sem pasta = null (receitas antigas). */
+  folderId?: string | null;
+};
+
+/** Documento em `users/{uid}/folders/{folderId}`: pastas são pessoais de cada usuária. */
+export type Folder = {
+  id: string;
+  name: string;
+  emoji?: string;
 };
 
 /** Documento em `recipes/{recipeId}`. */

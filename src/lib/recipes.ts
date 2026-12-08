@@ -36,6 +36,7 @@ function cleanFields(f: RecipeFields) {
     prepTime: f.prepTime?.trim() || null,
     notes: f.notes?.trim() || null,
     tags: f.tags.map((s) => s.trim().toLowerCase()).filter(Boolean),
+    folderId: f.folderId ?? null,
   };
 }
 

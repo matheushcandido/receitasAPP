@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { RecipeForm } from '../../components/RecipeForm';
@@ -17,11 +17,13 @@ type Step = 'photos' | 'review';
 
 export default function NewRecipe() {
   const user = useUser();
+  // Vindo de dentro de uma pasta, a receita já nasce nela.
+  const { folderId } = useLocalSearchParams<{ folderId?: string }>();
   const [photos, setPhotos] = useState<LocalPhoto[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<Step>('photos');
-  const [fields, setFields] = useState<RecipeFields>(EMPTY);
+  const [fields, setFields] = useState<RecipeFields>({ ...EMPTY, folderId: folderId ?? null });
   // Muda a chave do formulário para ele recarregar quando a IA preencher os campos.
   const [formKey, setFormKey] = useState(0);
 
@@ -45,7 +47,7 @@ export default function NewRecipe() {
     setError(null);
     setBusy('Lendo a receita... isso leva alguns segundos.');
     try {
-      setFields(await transcribeRecipe(photos));
+      setFields({ ...(await transcribeRecipe(photos)), folderId: fields.folderId });
       setFormKey((k) => k + 1);
       setStep('review');
     } catch (e) {
@@ -97,7 +99,7 @@ export default function NewRecipe() {
         {step === 'review' && (
           <>
             <Text style={styles.heading}>2. Confira e salve</Text>
-            {photos.length > 0 && fields !== EMPTY && (
+            {photos.length > 0 && fields.title !== '' && (
               <Text style={styles.hint}>A IA pode errar. Confira as quantidades antes de salvar.</Text>
             )}
             <RecipeForm key={formKey} initial={fields} submitLabel="Salvar receita" onSubmit={save} />
