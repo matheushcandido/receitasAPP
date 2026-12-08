@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  increment,
   onSnapshot,
   orderBy,
   query,
@@ -12,7 +13,11 @@ import {
 } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 import { db } from './firebase';
+import { makeThumb } from './images';
 import type { LocalPhoto, Recipe, RecipeFields, RecipePhoto } from './types';
+
+/** Máximo de fotos do prato por receita (cada uma ocupa até ~700 KB no Firestore). */
+export const MAX_DISH_PHOTOS = 4;
 
 const recipesCol = collection(db, 'recipes');
 
@@ -67,14 +72,39 @@ export function useRecipe(id: string) {
   return recipe;
 }
 
+/** Fotos em tempo real, para as fotos do prato aparecerem assim que forem adicionadas. */
 export function useRecipePhotos(id: string) {
   const [photos, setPhotos] = useState<RecipePhoto[]>([]);
   useEffect(() => {
-    getDocs(query(collection(db, 'recipes', id, 'photos'), orderBy('order')))
-      .then((snap) => setPhotos(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<RecipePhoto, 'id'>) }))))
-      .catch(() => setPhotos([]));
+    return onSnapshot(
+      query(collection(db, 'recipes', id, 'photos'), orderBy('order')),
+      (snap) => setPhotos(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<RecipePhoto, 'id'>) }))),
+      () => setPhotos([]),
+    );
   }, [id]);
   return photos;
+}
+
+type Batch = ReturnType<typeof writeBatch>;
+
+/** Põe as fotos do prato no lote e devolve a miniatura da primeira. */
+async function addDishPhotosToBatch(batch: Batch, recipeId: string, ownerId: string, photos: LocalPhoto[], firstOrder: number) {
+  let firstThumb: string | null = null;
+  for (const [i, p] of photos.entries()) {
+    const thumb = await makeThumb(p.uri);
+    firstThumb ??= thumb;
+    batch.set(doc(collection(db, 'recipes', recipeId, 'photos')), {
+      ownerId,
+      kind: 'dish',
+      data: p.base64,
+      thumb,
+      width: p.width,
+      height: p.height,
+      order: firstOrder + i,
+      createdAt: serverTimestamp(),
+    });
+  }
+  return firstThumb;
 }
 
 /**
@@ -86,9 +116,11 @@ export async function createRecipe(
   fields: RecipeFields,
   photos: LocalPhoto[],
   thumb?: string,
+  dishPhotos: LocalPhoto[] = [],
 ) {
   const ref = doc(recipesCol);
   const batch = writeBatch(db);
+  const dishThumb = await addDishPhotosToBatch(batch, ref.id, owner.uid, dishPhotos, photos.length);
   batch.set(ref, {
     ...cleanFields(fields),
     ownerId: owner.uid,
@@ -96,6 +128,8 @@ export async function createRecipe(
     sharedWith: [],
     thumb: thumb ?? null,
     photoCount: photos.length,
+    dishThumb,
+    dishCount: dishPhotos.length,
     searchText: buildSearchText(fields),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -103,6 +137,7 @@ export async function createRecipe(
   photos.forEach((p, order) => {
     batch.set(doc(collection(db, 'recipes', ref.id, 'photos')), {
       ownerId: owner.uid,
+      kind: 'recipe',
       data: p.base64,
       width: p.width,
       height: p.height,
@@ -120,6 +155,31 @@ export async function updateRecipe(id: string, fields: RecipeFields) {
     ...cleanFields(fields),
     searchText: buildSearchText(fields),
     updatedAt: serverTimestamp(),
+  });
+  await batch.commit();
+}
+
+/** Adiciona fotos do prato pronto a uma receita já salva. */
+export async function addDishPhotos(recipe: Recipe, existing: RecipePhoto[], photos: LocalPhoto[]) {
+  const batch = writeBatch(db);
+  const nextOrder = existing.reduce((max, p) => Math.max(max, p.order + 1), 0);
+  const thumb = await addDishPhotosToBatch(batch, recipe.id, recipe.ownerId, photos, nextOrder);
+  const hasDish = existing.some((p) => p.kind === 'dish');
+  batch.update(doc(db, 'recipes', recipe.id), {
+    dishCount: increment(photos.length),
+    ...(hasDish ? {} : { dishThumb: thumb }),
+  });
+  await batch.commit();
+}
+
+/** Remove uma foto do prato. Se era a miniatura da lista, passa para a próxima foto do prato. */
+export async function deleteDishPhoto(recipe: Recipe, photos: RecipePhoto[], photo: RecipePhoto) {
+  const remaining = photos.filter((p) => p.kind === 'dish' && p.id !== photo.id);
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'recipes', recipe.id, 'photos', photo.id));
+  batch.update(doc(db, 'recipes', recipe.id), {
+    dishCount: remaining.length,
+    dishThumb: remaining[0]?.thumb ?? null,
   });
   await batch.commit();
 }

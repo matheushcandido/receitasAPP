@@ -30,7 +30,11 @@ export type Recipe = RecipeFields & {
   sharedWith: string[];
   /** Miniatura JPEG em base64 (~10 KB), para a lista carregar rápido. */
   thumb?: string;
+  /** Miniatura da foto do prato pronto. Quando existe, a lista mostra ela no lugar de `thumb`. */
+  dishThumb?: string | null;
   photoCount: number;
+  /** Quantas fotos do prato pronto a receita tem. */
+  dishCount?: number;
   /** Texto em minúsculas e sem acento, para a busca. */
   searchText: string;
   createdAt?: Timestamp;
@@ -46,7 +50,13 @@ export type RecipePhoto = {
   width: number;
   height: number;
   order: number;
+  /** "recipe" = foto do papel da receita (padrão das fotos antigas); "dish" = foto do prato pronto. */
+  kind?: PhotoKind;
+  /** Só nas fotos do prato: miniatura pronta para virar `dishThumb` da receita. */
+  thumb?: string;
 };
+
+export type PhotoKind = 'recipe' | 'dish';
 
 /** Foto comprimida ainda não salva. */
 export type LocalPhoto = {

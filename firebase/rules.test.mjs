@@ -51,6 +51,17 @@ await t('receita sem pasta (antiga)', assertSucceeds(setDoc(doc(mae, 'recipes/r5
 await t('receita muda de pasta', assertSucceeds(updateDoc(doc(mae, 'recipes/r5'), { folderId: 'bolos' })));
 await t('receita volta a ficar sem pasta', assertSucceeds(updateDoc(doc(mae, 'recipes/r5'), { folderId: null })));
 await t('folderId invalido', assertFails(updateDoc(doc(mae, 'recipes/r5'), { folderId: 123 })));
+const bd = writeBatch(mae);
+bd.set(doc(mae, 'recipes/r4/photos/d1'), { ownerId: 'mae', kind: 'dish', data: 'abc', thumb: 't', order: 1 });
+bd.update(doc(mae, 'recipes/r4'), { dishThumb: 't', dishCount: 1 });
+await t('mae adiciona foto do prato', assertSucceeds(bd.commit()));
+await t('foto com tipo invalido', assertFails(setDoc(doc(mae, 'recipes/r4/photos/d2'), { ownerId: 'mae', kind: 'x', data: 'a', order: 2 })));
+await t('dishThumb grande demais', assertFails(updateDoc(doc(mae, 'recipes/r4'), { dishThumb: 'x'.repeat(60001) })));
+await t('amiga nao poe foto do prato na receita da mae', assertFails(setDoc(doc(amiga, 'recipes/r4/photos/d3'), { ownerId: 'amiga', kind: 'dish', data: 'a', order: 3 })));
+const bx = writeBatch(mae);
+bx.delete(doc(mae, 'recipes/r4/photos/d1'));
+bx.update(doc(mae, 'recipes/r4'), { dishThumb: null, dishCount: 0 });
+await t('mae remove foto do prato', assertSucceeds(bx.commit()));
 await t('pastas: mae apaga', assertSucceeds(deleteDoc(doc(mae, 'users/mae/folders/bolos'))));
 await env.cleanup();
 console.log(`${ok} testes passaram`);

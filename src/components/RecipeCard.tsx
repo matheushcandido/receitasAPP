@@ -5,12 +5,13 @@ import { colors, font, space } from '../lib/theme';
 import type { Recipe } from '../lib/types';
 
 export function RecipeCard({ recipe, subtitle }: { recipe: Recipe; subtitle?: string }) {
+  const thumb = recipe.dishThumb || recipe.thumb;
   const detail = subtitle ?? (recipe.tags.length > 0 ? recipe.tags.join(' · ') : undefined);
   return (
     <Link href={{ pathname: '/recipe/[id]', params: { id: recipe.id } }} asChild>
       <Pressable style={styles.card}>
-        {recipe.thumb ? (
-          <Image source={{ uri: toDataUri(recipe.thumb) }} style={styles.thumb} />
+        {thumb ? (
+          <Image source={{ uri: toDataUri(thumb) }} style={styles.thumb} />
         ) : (
           <View style={[styles.thumb, styles.thumbEmpty]}>
             <Text style={{ fontSize: 28 }}>🍲</Text>

@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PhotoAdder } from '../../components/PhotoAdder';
 import { RecipeForm } from '../../components/RecipeForm';
 import { Button, Message } from '../../components/ui';
 import { useUser } from '../../lib/auth';
 import { compressPhoto, makeThumb, pickPhotos, takePhoto } from '../../lib/images';
-import { createRecipe } from '../../lib/recipes';
+import { createRecipe, MAX_DISH_PHOTOS } from '../../lib/recipes';
 import { colors, font, space } from '../../lib/theme';
 import { transcribeErrorMessage, transcribeRecipe } from '../../lib/transcribe';
 import type { LocalPhoto, RecipeFields } from '../../lib/types';
@@ -20,6 +21,7 @@ export default function NewRecipe() {
   // Vindo de dentro de uma pasta, a receita já nasce nela.
   const { folderId } = useLocalSearchParams<{ folderId?: string }>();
   const [photos, setPhotos] = useState<LocalPhoto[]>([]);
+  const [dishPhotos, setDishPhotos] = useState<LocalPhoto[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<Step>('photos');
@@ -59,7 +61,7 @@ export default function NewRecipe() {
 
   async function save(values: RecipeFields) {
     const thumb = photos[0] ? await makeThumb(photos[0].uri) : undefined;
-    const id = await createRecipe(user, values, photos, thumb);
+    const id = await createRecipe(user, values, photos, thumb, dishPhotos);
     router.replace({ pathname: '/recipe/[id]', params: { id } });
   }
 
@@ -98,7 +100,25 @@ export default function NewRecipe() {
 
         {step === 'review' && (
           <>
-            <Text style={styles.heading}>2. Confira e salve</Text>
+            <Text style={styles.heading}>2. Fotos do prato pronto</Text>
+            <Text style={styles.hint}>Opcional. A primeira foto do prato aparece na lista de receitas.</Text>
+            {dishPhotos.length > 0 && (
+              <ScrollView horizontal contentContainerStyle={{ gap: space.s }}>
+                {dishPhotos.map((p, i) => (
+                  <Pressable key={p.uri} onLongPress={() => setDishPhotos((prev) => prev.filter((_, j) => j !== i))}>
+                    <Image source={{ uri: p.uri }} style={styles.dish} />
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
+            {dishPhotos.length > 0 && <Text style={styles.hint}>Segure uma foto para removê-la.</Text>}
+            <PhotoAdder
+              cameraLabel="📷 Fotografar prato"
+              remaining={MAX_DISH_PHOTOS - dishPhotos.length}
+              onAdd={(added) => setDishPhotos((prev) => [...prev, ...added])}
+            />
+
+            <Text style={styles.heading}>3. Confira e salve</Text>
             {photos.length > 0 && fields.title !== '' && (
               <Text style={styles.hint}>A IA pode errar. Confira as quantidades antes de salvar.</Text>
             )}
@@ -115,5 +135,6 @@ const styles = StyleSheet.create({
   heading: { fontSize: font.title, fontWeight: '800', color: colors.text },
   hint: { fontSize: font.small, color: colors.muted },
   row: { flexDirection: 'row', gap: space.s },
+  dish: { width: 160, height: 160, borderRadius: 10, backgroundColor: colors.border },
   photo: { width: 120, height: 160, borderRadius: 10, backgroundColor: colors.border },
 });
