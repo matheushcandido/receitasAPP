@@ -47,11 +47,19 @@ export async function transcribeRecipe(photos: LocalPhoto[]): Promise<RecipeFiel
   };
 }
 
-/** Traduz erros comuns da IA para mensagens que a usuária entende. */
+/** Traduz erros comuns da IA para mensagens que a usuária entende, com o erro original no fim. */
 export function transcribeErrorMessage(error: unknown): string {
-  const text = String((error as Error)?.message ?? error);
+  const e = error as { code?: string; message?: string } | undefined;
+  const text = [e?.code, e?.message ?? String(error)].filter(Boolean).join(': ');
+  return `${friendlyMessage(text)}\n\nDetalhe do erro: ${text.slice(0, 400)}`;
+}
+
+function friendlyMessage(text: string): string {
+  if (/timeout|timed out|deadline|aborted/i.test(text)) {
+    return 'A leitura demorou demais e foi cancelada. Tente de novo, de preferência com menos fotos.';
+  }
   if (/429|quota|RESOURCE_EXHAUSTED/i.test(text)) {
-    return 'O limite gratuito de leituras por IA de hoje acabou. Tente amanhã ou digite a receita.';
+    return 'O limite gratuito de leituras por IA acabou. Tente mais tarde ou digite a receita.';
   }
   if (/app.?check|401|403/i.test(text)) {
     return 'O app não conseguiu se identificar para usar a IA (App Check). Avise o Matheus.';

@@ -25,6 +25,7 @@ function RootNavigator() {
     >
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="index" options={{ title: 'Minhas receitas' }} />
+        <Stack.Screen name="folder/[id]" options={{ title: 'Pasta' }} />
         <Stack.Screen name="recipe/new" options={{ title: 'Nova receita' }} />
         <Stack.Screen name="recipe/[id]" options={{ title: 'Receita' }} />
         <Stack.Screen name="recipe/edit/[id]" options={{ title: 'Editar receita' }} />

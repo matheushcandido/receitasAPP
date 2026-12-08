@@ -34,7 +34,9 @@ service cloud.firestore {
         && data.steps is list && data.steps.size() <= 200
         && data.tags is list && data.tags.size() <= 20
         && data.sharedWith is list && data.sharedWith.size() <= 50
-        && (data.get('thumb', null) == null || (data.thumb is string && data.thumb.size() <= 60000));
+        && (data.get('folderId', null) == null || (data.folderId is string && data.folderId.size() <= 100))
+        && (data.get('thumb', null) == null || (data.thumb is string && data.thumb.size() <= 60000))
+        && (data.get('dishThumb', null) == null || (data.dishThumb is string && data.dishThumb.size() <= 60000));
     }
 
     match /allowlist/{entry} {
@@ -46,6 +48,15 @@ service cloud.firestore {
       // Perfis visíveis para convidados: servirá para encontrar amigas ao compartilhar.
       allow read: if invited();
       allow write: if invited() && uid == request.auth.uid;
+
+      // Pastas são pessoais: só a dona vê e mexe nas suas.
+      match /folders/{folderId} {
+        allow read, delete: if invited() && uid == request.auth.uid;
+        allow create, update: if invited() && uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 50;
+      }
     }
 
     match /recipes/{recipeId} {
@@ -69,6 +80,9 @@ service cloud.firestore {
           && request.resource.data.ownerId == request.auth.uid
           && request.resource.data.data is string
           && request.resource.data.data.size() <= 900000
+          && request.resource.data.get('kind', 'recipe') in ['recipe', 'dish']
+          && (request.resource.data.get('thumb', null) == null
+              || (request.resource.data.thumb is string && request.resource.data.thumb.size() <= 60000))
           && getAfter(/databases/$(database)/documents/recipes/$(recipeId)).data.ownerId == request.auth.uid;
         allow delete: if invited() && resource.data.ownerId == request.auth.uid;
         allow update: if false;
